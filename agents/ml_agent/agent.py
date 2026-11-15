@@ -1264,6 +1264,7 @@ def create_ml_agent(settings: Optional[MLAgentSettings] = None, engine: Optional
         provider=cfg.llm_provider,
         api_key=cfg.llm_api_key or None,
         model_name=cfg.llm_model,
+        temperature=cfg.llm_temperature,
     )
 
     db_engine = engine

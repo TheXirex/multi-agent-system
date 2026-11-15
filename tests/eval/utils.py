@@ -455,6 +455,86 @@ class EvaluationRunner:
             "passed": final_verdict,
         }
 
+    def fetch_trace_telemetry(self, trace_id: Optional[str]) -> Dict[str, Any]:
+        """Fetches LLM token usage, generation counts, retry counts, and cost from Langfuse for a given trace_id."""
+        default_telemetry = {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "llm_calls": 0,
+            "sql_retries": 0,
+            "ml_retries": 0,
+            "cost_usd": 0.0,
+        }
+        if not trace_id:
+            return default_telemetry
+
+        # Input: $0.10 / 1M tokens, Output: $0.40 / 1M tokens for gemini-flash-lite-latest
+        input_price_per_1m = 0.10
+        output_price_per_1m = 0.40
+
+        for attempt in range(3):
+            try:
+                if attempt > 0:
+                    time.sleep(1.0)
+                resp = requests.get(
+                    f"{self.langfuse_host}/api/public/observations",
+                    params={"traceId": trace_id, "limit": 100},
+                    auth=self.auth,
+                    timeout=10,
+                )
+                if resp.status_code != 200:
+                    continue
+                observations = resp.json().get("data", [])
+                if not observations and attempt < 2:
+                    continue
+
+                input_tokens = 0
+                output_tokens = 0
+                total_tokens = 0
+                llm_calls = 0
+                sql_retries = 0
+                ml_retries = 0
+
+                for obs in observations:
+                    obs_type = obs.get("type")
+                    obs_name = str(obs.get("name") or "")
+                    obs_meta = obs.get("metadata") or {}
+                    if obs_type == "GENERATION":
+                        llm_calls += 1
+                        usage = obs.get("usage") or {}
+                        p_tok = obs.get("promptTokens") or usage.get("input") or 0
+                        c_tok = obs.get("completionTokens") or usage.get("output") or 0
+                        t_tok = obs.get("totalTokens") or usage.get("total") or (p_tok + c_tok)
+                        input_tokens += int(p_tok)
+                        output_tokens += int(c_tok)
+                        total_tokens += int(t_tok)
+                    elif obs_type == "SPAN":
+                        if obs_name == "db_agent.generate_sql":
+                            r_cnt = int(obs_meta.get("retry_count") or 0)
+                            if r_cnt > sql_retries:
+                                sql_retries = r_cnt
+                        elif obs_name == "ml_agent.repair_code":
+                            ml_retries += 1
+
+                cost_usd = round(
+                    (input_tokens * input_price_per_1m + output_tokens * output_price_per_1m) / 1_000_000,
+                    6,
+                )
+                return {
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "total_tokens": total_tokens,
+                    "llm_calls": llm_calls,
+                    "sql_retries": sql_retries,
+                    "ml_retries": ml_retries,
+                    "cost_usd": cost_usd,
+                }
+            except Exception as exc:
+                logger.debug(f"Failed to fetch trace telemetry for {trace_id}: {exc}")
+
+        return default_telemetry
+
     def record_langfuse_telemetry(
         self,
         trace_id: Optional[str],
@@ -463,6 +543,7 @@ class EvaluationRunner:
         turn_id: int,
         run_name: str,
         session_id: str,
+        token_telemetry: Optional[Dict[str, Any]] = None,
     ) -> None:
         """Links trace to Langfuse dataset run item and posts individual evaluation scores."""
         if not trace_id:
@@ -471,17 +552,21 @@ class EvaluationRunner:
         headers = {"Content-Type": "application/json"}
         item_id = f"{scenario_id}_t{turn_id:02d}"
 
+        run_meta: Dict[str, Any] = {
+            "session_id": session_id,
+            "scenario_id": scenario_id,
+            "turn_id": turn_id,
+            "passed": eval_scores["passed"],
+        }
+        if token_telemetry:
+            run_meta.update(token_telemetry)
+
         run_item_payload = {
             "runName": run_name,
             "runDescription": f"Eval ({run_name})",
             "datasetItemId": item_id,
             "traceId": trace_id,
-            "metadata": {
-                "session_id": session_id,
-                "scenario_id": scenario_id,
-                "turn_id": turn_id,
-                "passed": eval_scores["passed"],
-            },
+            "metadata": run_meta,
         }
         try:
             requests.post(

@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     llm_provider: str = os.getenv("LLM_PROVIDER", "gemini")
     llm_model: str = os.getenv("LLM_MODEL", "gemini-flash-lite-latest")
     llm_api_key: str = os.getenv("LLM_API_KEY", "")
+    llm_temperature: float = float(os.getenv("LLM_TEMPERATURE", "0.0"))
 
     @property
     def database_url(self) -> str:

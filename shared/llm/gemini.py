@@ -20,7 +20,7 @@ class GeminiLLM(BaseLLM):
         self,
         api_key: Optional[str] = None,
         model_name: Optional[str] = None,
-        temperature: float = 0.0,
+        temperature: Optional[float] = None,
     ) -> None:
         """Initializes the Gemini LLM client wrapper."""
         resolved_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("GEMINI_API_KEY")
@@ -28,7 +28,8 @@ class GeminiLLM(BaseLLM):
             raise ValueError("LLM API key must be provided or set in LLM_API_KEY environment variable.")
 
         self.model_name = model_name or os.getenv("LLM_MODEL", "gemini-flash-lite-latest")
-        self.temperature = temperature
+        raw_temp = os.getenv("LLM_TEMPERATURE")
+        self.temperature = temperature if temperature is not None else (float(raw_temp) if raw_temp is not None else 0.0)
         self.chat_model = ChatGoogleGenerativeAI(
             model=self.model_name,
             google_api_key=resolved_key,

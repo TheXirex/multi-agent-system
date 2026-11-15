@@ -600,46 +600,6 @@ class DBAgent:
             error = tool_result.get("error") if tool_result.get("status") == "error" else None
             current_retries = state.get("retry_count", 0)
 
-            # If 0 rows were returned, check if query used strict equality on strings (e.g. status = 'cancelled')
-            # and attempt a resilient softened execution (case-insensitive ILIKE with root word matching)
-            if not error and tool_result.get("row_count") == 0 and sql_query:
-                softened_query = sql_query
-                for eq_pattern, ilike_prefix in [(" = '", " ILIKE '%"), ("= '", " ILIKE '%"), ("='", " ILIKE '%")]:
-                    if eq_pattern in softened_query:
-                        parts = softened_query.split(eq_pattern)
-                        new_parts = [parts[0]]
-                        for part in parts[1:]:
-                            if "'" in part:
-                                val, rest = part.split("'", 1)
-                                search_val = val
-                                lower_val = search_val.lower()
-                                if lower_val.startswith("cancel"):
-                                    search_val = "cancel"
-                                elif lower_val.startswith("deliver"):
-                                    search_val = "deliver"
-                                elif lower_val.startswith("process"):
-                                    search_val = "process"
-                                elif lower_val.startswith("return"):
-                                    search_val = "return"
-                                elif lower_val.startswith("ship"):
-                                    search_val = "ship"
-                                new_parts.append(f"{ilike_prefix}{search_val}%'{rest}")
-                            else:
-                                new_parts.append(f"{eq_pattern}{part}")
-                        softened_query = "".join(new_parts)
-                        break
-
-                if softened_query != sql_query:
-                    retry_result = self.tools.execute(
-                        "execute_sql_to_csv",
-                        query=softened_query,
-                        filename=table_name,
-                        session_id=state.get("session_id"),
-                    )
-                    if retry_result.get("status") != "error" and (retry_result.get("row_count") or 0) > 0:
-                        tool_result = retry_result
-                        sql_query = softened_query
-
             if error:
                 exec_span.update(
                     level="ERROR",
@@ -759,6 +719,7 @@ def create_db_agent(settings: Optional[Settings] = None) -> DBAgent:
         provider=cfg.llm_provider,
         api_key=cfg.llm_api_key or None,
         model_name=cfg.llm_model,
+        temperature=cfg.llm_temperature,
     )
 
     modify_tool = ModifyDatabaseTableTool(engine=engine, inspector=inspector, llm=active_llm)

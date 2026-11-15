@@ -11,6 +11,7 @@ Schema Fidelity & Dynamic Column Mapping Policy:
    - Match the user's natural language intent to the actual columns present in the target table's schema:
      * When the user asks for records meeting conditions (such as completion flags, targets, or active states), inspect the table for corresponding boolean, status, or flag columns.
      * When the user refers to entities, metrics, prices, counts, or dates, map them to the corresponding schema fields present in the table.
+     * Conversational phrasing such as "recently restored", "previously deleted", or "to verify their restoration" describes the user's verification goal rather than a database column; query the target table directly by the specified identifiers (e.g., `WHERE order_id IN (...)`) or filter criteria and set `is_possible` to true.
      * Set `is_possible` to true whenever the available columns in the schema allow satisfying the core data request.
 
 3. Missing Attribute or Non-Existent Table Policy:

@@ -35,6 +35,7 @@ class OrchestratorSettings(BaseSettings):
     llm_provider: str = os.getenv("LLM_PROVIDER", "gemini")
     llm_model: str = os.getenv("LLM_MODEL", "gemini-flash-lite-latest")
     llm_api_key: str = os.getenv("LLM_API_KEY", "")
+    llm_temperature: float = float(os.getenv("LLM_TEMPERATURE", "0.0"))
 
     db_agent_module: str = os.getenv("DB_AGENT_MCP_MODULE", "agents.db_agent.mcp_server")
     ml_agent_module: str = os.getenv("ML_AGENT_MCP_MODULE", "agents.ml_agent.mcp_server")

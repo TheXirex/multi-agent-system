@@ -974,6 +974,7 @@ def create_orchestrator(
         provider=cfg.llm_provider,
         model_name=cfg.llm_model,
         api_key=cfg.llm_api_key,
+        temperature=cfg.llm_temperature,
     )
     manager = mcp_manager or MCPClientManager()
 
