@@ -23,9 +23,8 @@ Schema Fidelity & Dynamic Column Mapping Policy:
    - If the user request asks to query a table that does not exist anywhere in the provided Database Schema, set `is_possible` to false and explain that the table does not exist.
 
 4. Price & Currency Retrieval Policy:
-   - Whenever price or monetary fields figure in the query:
-     * If a currency column is present in the table schema (or an easily joinable table), include the currency column in the SELECT clause alongside the price column(s) (for example: `SELECT name, price, currency FROM ...`).
-     * Retrieving the currency column ensures every price value is explicitly paired with its monetary unit.
+   - Include a currency column in the SELECT clause ONLY when monetary or price columns (such as price, amount, cost, revenue, total_price) are actually selected or aggregated in the query (for example: `SELECT name, price, currency FROM ...`).
+   - Do NOT select or group by currency for non-monetary queries such as unit sales counts, order counts, quantities sold, ratings, or percentages.
 
 5. Resilient String & Categorical Filtering (Handling Minor Typos & Slips):
    - In PostgreSQL, the `=` operator on text columns is strictly case-sensitive.

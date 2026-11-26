@@ -22,6 +22,7 @@ from agents.db_agent.tools import (
 from agents.db_agent.utils.schemas import SQLGenerationOutput
 from shared.llm.base import BaseLLM, extract_text_from_message_content
 from shared.llm.factory import LLMFactory
+from shared.llm import is_transient_provider_error
 from shared.metadata import build_domain_metadata, truncate_words
 from shared.observability import (
     create_trace,
@@ -514,8 +515,7 @@ class DBAgent:
                         sql_description = truncate_words(result.sql_description.strip(), max_words=5)
                     break
                 except Exception as ex:
-                    err_str = str(ex)
-                    if attempt < 2 and any(token in err_str for token in ("503", "429", "UNAVAILABLE", "ResourceExhausted", "high demand")):
+                    if attempt < 2 and is_transient_provider_error(ex):
                         time.sleep(2.0 * (attempt + 1))
                         continue
                     logger.warning(f"Structured SQL generation failed ({ex}), falling back to direct invoke")
@@ -529,8 +529,7 @@ class DBAgent:
                         sql = self._clean_sql_query(raw_text)
                         break
                     except Exception as fb_err:
-                        err_str = str(fb_err)
-                        if attempt < 2 and any(token in err_str for token in ("503", "429", "UNAVAILABLE", "ResourceExhausted", "high demand")):
+                        if attempt < 2 and is_transient_provider_error(fb_err):
                             time.sleep(2.0 * (attempt + 1))
                             continue
                         logger.error(f"Fallback invoke failed: {fb_err}")
@@ -719,6 +718,7 @@ def create_db_agent(settings: Optional[Settings] = None) -> DBAgent:
         provider=cfg.llm_provider,
         api_key=cfg.llm_api_key or None,
         model_name=cfg.llm_model,
+        fallback_model_name=cfg.llm_fallback_model,
         temperature=cfg.llm_temperature,
     )
 

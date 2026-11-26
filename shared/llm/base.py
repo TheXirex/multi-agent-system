@@ -3,6 +3,10 @@ from typing import Any, Optional
 
 from langchain_core.language_models.chat_models import BaseChatModel
 
+from shared.llm.helpers import extract_text_from_message_content
+
+__all__ = ["BaseLLM", "extract_text_from_message_content"]
+
 
 class BaseLLM(ABC):
     """Abstract base interface for LLM client implementations providing LangChain chat model integration."""
@@ -21,22 +25,3 @@ class BaseLLM(ABC):
     ) -> str:
         """Generates text completion based on the given prompt and optional system instruction."""
         pass
-
-
-def extract_text_from_message_content(content: Any) -> str:
-    """Extracts plain text string from LangChain message content (str or list of text blocks)."""
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for part in content:
-            if isinstance(part, dict) and "text" in part:
-                parts.append(str(part["text"]))
-            elif isinstance(part, str):
-                parts.append(part)
-            elif hasattr(part, "text"):
-                parts.append(str(part.text))
-            else:
-                parts.append(str(part))
-        return "".join(parts)
-    return str(content)

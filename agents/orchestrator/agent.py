@@ -29,6 +29,7 @@ from agents.orchestrator.utils import (
 )
 from shared.llm.base import BaseLLM, extract_text_from_message_content
 from shared.llm.factory import LLMFactory
+from shared.llm import is_transient_provider_error
 from shared.observability import (
     create_trace,
     flush_langfuse,
@@ -316,8 +317,7 @@ class OrchestratorAgent:
                         plan = await structured_model.ainvoke(messages, config=config)
                         break
                     except Exception as invoke_err:
-                        err_str = str(invoke_err)
-                        if attempt < 4 and any(token in err_str for token in ("503", "429", "UNAVAILABLE", "ResourceExhausted", "high demand")):
+                        if attempt < 4 and is_transient_provider_error(invoke_err):
                             await asyncio.sleep(2.0 * (attempt + 1))
                             continue
                         raise invoke_err
@@ -387,8 +387,7 @@ class OrchestratorAgent:
                         if text:
                             break
                     except Exception as fallback_err:
-                        err_str = str(fallback_err)
-                        if fallback_attempt < 2 and any(token in err_str for token in ("503", "429", "UNAVAILABLE", "ResourceExhausted", "high demand")):
+                        if fallback_attempt < 2 and is_transient_provider_error(fallback_err):
                             await asyncio.sleep(2.0 * (fallback_attempt + 1))
                             continue
                         logger.warning(f"Direct fallback invocation failed: {fallback_err}")
@@ -477,8 +476,7 @@ class OrchestratorAgent:
                         direct_text = extract_text_from_message_content(resp.content)
                         break
                     except Exception as err:
-                        err_str = str(err)
-                        if attempt < 4 and any(token in err_str for token in ("503", "429", "UNAVAILABLE", "ResourceExhausted", "high demand")):
+                        if attempt < 4 and is_transient_provider_error(err):
                             await asyncio.sleep(2.0 * (attempt + 1))
                             continue
                         logger.error(f"Direct response generation failed: {err}")
@@ -973,6 +971,7 @@ def create_orchestrator(
     active_llm = llm or LLMFactory.create(
         provider=cfg.llm_provider,
         model_name=cfg.llm_model,
+        fallback_model_name=cfg.llm_fallback_model,
         api_key=cfg.llm_api_key,
         temperature=cfg.llm_temperature,
     )

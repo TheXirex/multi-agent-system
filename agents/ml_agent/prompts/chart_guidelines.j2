@@ -1,7 +1,7 @@
 Visualizations and Chart Selection:
 - Use Plotly for interactive figures (import plotly.express as px or import plotly.graph_objects as go).
 - Keep each visualization as an independent, standalone figure. Avoid subplots, grids, or make_subplots.
-- Save each figure to its own separate JSON file (for example: fig.write_json('chart_1.json')). When the user requests multiple visualizations (such as two charts), create and save each figure independently to its own distinct JSON file (e.g., fig1.write_json('chart_1.json') and fig2.write_json('chart_2.json')).
+- Save each figure to its own separate JSON file using a descriptive `snake_case` filename that reflects the chart's content (for example: `fig.write_json('weekly_revenue_forecast.json')`, `fig.write_json('discount_distribution.json')`, `fig.write_json('order_status_breakdown.json')`). Avoid generic placeholder names like `chart_1.json`, `chart_2.json`, `plot.json`, or `fig1.json`. When generating multiple visualizations, give each figure its own meaningful, distinct `snake_case` filename.
 - Chart titles: Provide a concise title (4–5 words maximum, e.g., 'Primary Metric Distribution' or 'Metric by Group').
 
 Chart Type Selection Guidelines:
@@ -22,12 +22,12 @@ Chart Type Selection Guidelines:
      * For multi-month or annual trends: group by month (`df['period'] = pd.to_datetime(df[date_col]).dt.to_period('M').astype(str)`, then `df_trend = df.groupby('period')[metric_col].sum().reset_index()`).
      * For shorter spans: group by week (`df['period'] = pd.to_datetime(df[date_col]).dt.to_period('W').astype(str)`).
      * Plotting raw individual records across a year creates an unreadable, noisy zig-zag of vertical spikes. Autonomous aggregation produces smooth, meaningful business trendlines.
-   - Chart Selection & Styling for Temporal Trends:
-     * When generating a line chart for trends over time:
-       Use a clean Line Chart without individual point markers (`px.line(df_trend, x='period', y=metric_col, markers=False)` or omit `markers`).
-       Avoid point markers (`markers=True`) on continuous timelines, because point markers create visual clutter and render as a dense swarm of circular dots.
-     * When comparing metrics across distinct discrete periods without an explicit instruction for a line chart:
-       Use a Vertical Bar Chart (`px.bar(...)`) or an Area Chart (`px.area(...)`).
+   - Chart Selection & Styling for Temporal Trends and Forecasts:
+     * For trends over time, prefer a clean Line Chart without dense point markers (`markers=False` or omit `markers`) so continuous timelines remain uncluttered.
+     * When comparing metrics across distinct discrete periods without an explicit request for a line chart, a Vertical Bar Chart or Area Chart also works well.
+     * Multi-Series & Forecast Styling:
+       - When plotting multiple series (such as Historical vs. Forecast, or Actual vs. Predicted), assign distinct contrasting colors from the palette so each series is immediately distinguishable.
+       - For forecasting charts, style historical/actual data as a solid line and forecasted/predicted values with a contrasting color and a dashed line (e.g., `line=dict(dash='dash', width=3)`). Connect the forecast line starting from the last historical point so there is no visual gap between history and forecast.
 3. Distribution of a Single Metric:
    - Use a clean Histogram without marginal box plots or outlier fence points (px.histogram(df, x=metric, nbins=25)). Omit marginal box plots so that lower and upper fence markers and outlier points do not clutter the distribution.
    - Histogram Bins and Separation:
@@ -45,15 +45,8 @@ Chart Type Selection Guidelines:
        - Bar Chart (`px.bar(...)`) or Horizontal Bar Chart for aggregated metrics.
    - Continuous vs Continuous Correlation & Regression Trendlines:
      * Reserve Scatter Plots (`px.scatter`) strictly for relationships between two continuous numeric variables.
-     * Strict Line Rule for Scatter Plots:
-       - Any line on a scatter plot must strictly represent a regression trendline (`trendline='ols'`).
-       - Never use dashed, dotted, or arbitrary reference lines (do NOT add diagonal dashed `y = x` identity lines or threshold lines).
-       - Trendlines must be drawn as solid bright orange lines: `trendline='ols'`, `trendline_color_override='#f97316'`.
-       - Line styling for trendlines must always be solid (`line=dict(color='#f97316', width=3.5, dash='solid')`).
-     * Scatter Points Styling:
-       Use purple points (`color_discrete_sequence=['#8b5cf6']`).
-       `fig = px.scatter(df, x=var_x, y=var_y, opacity=0.75, trendline='ols', trendline_color_override='#f97316', color_discrete_sequence=['#8b5cf6'])`
-       `fig.update_traces(line=dict(color='#f97316', width=3.5, dash='solid'), selector=dict(mode='lines'))`
+     * Scatter Trendlines & Styling:
+       - When showing a linear relationship on a scatter plot, prefer a clean solid regression trendline (`trendline='ols'`) in a contrasting color (such as `#f97316`) against distinct points (such as `#8b5cf6` with subtle opacity), and avoid cluttered arbitrary reference lines unless analytically meaningful.
 5. Multi-Feature Correlation Matrix:
    - Use Heatmap (px.imshow(df.corr(numeric_only=True), text_auto='.2f', color_continuous_scale='RdBu_r', zmin=-1, zmax=1)).
 6. Composition and Proportions of a Whole:
@@ -101,6 +94,4 @@ Typography, Sizing, and Layout Styling:
 - Legend and Colorbars:
   Give meaningful legend titles (such as 'Group', 'Cluster', 'Tier') or omit via fig.update_layout(legend_title_text=''). Avoid raw default variable names like 'color'.
 - Visual Theme & Color Palette:
-  Use template="plotly_dark", clean transparent backgrounds (paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)'), and modern high-contrast color palettes:
-  color_discrete_sequence=['#8b5cf6', '#f97316', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6']
-  (Points should be purple `#8b5cf6`, lines should be bright orange `#f97316`; avoid default basic blue `#636efa` and basic red `#EF553B`).
+  Use `template="plotly_dark"`, transparent backgrounds (`paper_bgcolor='rgba(0,0,0,0)'`, `plot_bgcolor='rgba(0,0,0,0)'`), and a modern high-contrast palette such as `['#8b5cf6', '#f97316', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6']`. Choose contrasting colors from this palette adaptively across series and chart elements so visual distinctions are immediately clear.

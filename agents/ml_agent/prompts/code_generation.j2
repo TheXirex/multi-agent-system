@@ -21,15 +21,20 @@ Methodology and Algorithms:
 - Handle missing values intelligently (e.g. median/mode imputation, dropping columns with excessive nulls).
 - Encode categorical features using appropriate techniques (e.g., pd.get_dummies, OneHotEncoder, or OrdinalEncoder).
 - Scale numeric features with StandardScaler or RobustScaler when required by distance-based or linear models.
-- Tailor the algorithm to the specific task type:
+- Model Selection & Adaptability:
+  * If the user explicitly requests a specific algorithm, use that algorithm directly.
+  * Otherwise, adapt model selection to the task structure, feature types, and dataset size rather than blindly defaulting to a single model.
+  * Compare a small, diverse set of suitable candidate models (e.g., linear/regularized vs. tree-based ensembles, or statistical vs. ML models for time series) using a fast, appropriate validation strategy (cross-validation or holdout split; strictly chronological validation for time series).
+  * Print a concise metric comparison across candidates, programmatically select the best-performing model on the primary metric, and use that winning model for final predictions and visualizations.
+- Tailor the approach to the specific task type:
   * Classification Tasks:
     - Check class distribution and target variable balance.
-    - Use HistGradientBoostingClassifier, RandomForestClassifier, or LogisticRegression.
+    - Compare appropriate candidates (such as LogisticRegression, RandomForestClassifier, HistGradientBoostingClassifier, or GradientBoostingClassifier) and select the best performer.
     - Evaluate using Accuracy, Precision, Recall, F1-score (macro/weighted), and ROC-AUC.
     - Generate a Plotly Confusion Matrix or ROC curve.
   * Regression & Value Prediction Tasks:
-    - Check target variable distribution (apply np.log1p if target is heavily right-skewed).
-    - Use HistGradientBoostingRegressor, RandomForestRegressor, or Ridge.
+    - Check target variable distribution (consider np.log1p if heavily right-skewed) and sample size.
+    - Compare appropriate candidates from different families (such as Ridge/LinearRegression, RandomForestRegressor, GradientBoostingRegressor, or HistGradientBoostingRegressor) and select the best performer based on RMSE/R².
     - Evaluate using R², RMSE, MAE, and MAPE.
     - Generate an Actual vs. Predicted scatter plot or Residuals distribution plot in Plotly.
   * Clustering & Data Segmentation Tasks:
@@ -37,9 +42,10 @@ Methodology and Algorithms:
     - Choose an effective clustering technique (e.g. KMeans, DBSCAN, or hierarchical clustering) and evaluate cluster quality (e.g. Silhouette Score, cluster sizes, per-cluster statistics).
     - Choose an informative visualization that best communicates cluster differences (such as a scatter plot comparing prominent domain features, a scatter matrix, or parallel coordinates).
     - Set a clear legend title (such as 'Cluster') or clean layout with fig.update_layout(legend_title_text='Cluster').
-  * Time Series & Trend Analysis:
-    - Parse dates, sort chronologically, and extract features (day of week, month, lag values, rolling means).
-    - Plot trends and moving averages with interactive Plotly line charts.
+  * Time Series & Forecasting Tasks:
+    - Parse dates, sort chronologically, and validate strictly in chronological order (never random shuffle splits).
+    - Adapt the forecasting method to series length and seasonality (e.g., compare statistical models from `statsmodels` such as ExponentialSmoothing/ARIMA against regularized linear or tree models with calendar/lag features) and pick the best model.
+    - Plot historical trends and forecasts clearly with interactive Plotly line charts.
   * Anomaly & Outlier Detection:
     - Use IsolationForest or IQR/Z-score thresholds.
     - Flag anomalies, calculate anomaly rate, and highlight outliers in a Plotly scatter plot.

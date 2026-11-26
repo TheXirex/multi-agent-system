@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 from dotenv import load_dotenv
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 load_dotenv()
@@ -17,10 +18,17 @@ class MLAgentSettings(BaseSettings):
         extra="ignore",
     )
 
-    llm_provider: str = os.getenv("LLM_PROVIDER", "gemini")
-    llm_model: str = os.getenv("LLM_MODEL", "gemini-flash-lite-latest")
-    llm_api_key: str = os.getenv("LLM_API_KEY", "")
-    llm_temperature: float = float(os.getenv("LLM_TEMPERATURE", "0.0"))
+    llm_provider: str = Field(default="gemini", validation_alias="LLM_PROVIDER")
+    llm_model: str = Field(
+        default="gemini-3.5-flash-lite",
+        validation_alias=AliasChoices("ML_AGENT_LLM_MODEL", "LLM_MODEL"),
+    )
+    llm_fallback_model: str = Field(
+        default="gemini-3.5-flash-lite",
+        validation_alias=AliasChoices("LLM_FALLBACK_MODEL", "LLM_MODEL"),
+    )
+    llm_api_key: str = Field(default="", validation_alias="LLM_API_KEY")
+    llm_temperature: float = Field(default=0.0, validation_alias="LLM_TEMPERATURE")
 
     ml_venv_python: Path = Path(os.getenv("ML_VENV_PYTHON", "/app/.ml_venv/bin/python"))
 

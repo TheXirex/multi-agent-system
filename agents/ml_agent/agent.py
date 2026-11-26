@@ -20,6 +20,7 @@ from agents.ml_agent.utils.schemas import MLCodeGenerationOutput, TaskClarityOut
 from shared.db import apply_session_search_path, get_session_schema_or_public
 from shared.llm.base import BaseLLM, extract_text_from_message_content
 from shared.llm.factory import LLMFactory
+from shared.llm import is_transient_provider_error
 from shared.metadata import build_domain_metadata, truncate_words
 from shared.observability import (
     create_trace,
@@ -116,7 +117,7 @@ def strip_filenames_from_text(text: str) -> str:
 
 
 def _clean_chart_spec(spec: Dict[str, Any]) -> None:
-    """Sanitizes a Plotly figure specification in-place by removing duplicate titles and generic 'color' labels."""
+    """Applies minimal layout hygiene: removes duplicate titles, generic 'color' legend labels, and ensures transparent dark background."""
     if not isinstance(spec, dict):
         return
 
@@ -144,6 +145,13 @@ def _clean_chart_spec(spec: Dict[str, Any]) -> None:
                     _clear_color_title_field(t_legend, "title")
                 _clear_color_title_field(t_layout, "legend_title_text")
 
+        layout.setdefault(
+            "colorway",
+            ["#8b5cf6", "#f97316", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#6366f1", "#14b8a6"],
+        )
+        layout["paper_bgcolor"] = "rgba(0,0,0,0)"
+        layout["plot_bgcolor"] = "rgba(0,0,0,0)"
+
     data = spec.get("data")
     if isinstance(data, list):
         for trace in data:
@@ -153,46 +161,6 @@ def _clean_chart_spec(spec: Dict[str, Any]) -> None:
                     colorbar = marker.get("colorbar")
                     if isinstance(colorbar, dict):
                         _clear_color_title_field(colorbar, "title")
-
-                if trace.get("type") == "scatter3d":
-                    # Convert 3D scatter to clean 2D scatter
-                    trace["type"] = "scatter"
-                    if "z" in trace:
-                        del trace["z"]
-                    m = trace.setdefault("marker", {})
-                    current_size = m.get("size")
-                    if current_size is None or (isinstance(current_size, (int, float)) and current_size > 7):
-                        m["size"] = 5.5
-                    if "opacity" not in m:
-                        m["opacity"] = 0.85
-                    if "line" in m:
-                        del m["line"]
-                elif trace.get("type") in ("scatter", "scattergl"):
-                    mode = str(trace.get("mode", ""))
-                    trace_name = str(trace.get("name", "")).lower()
-                    if "lines" in mode or "trendline" in trace_name or "ols" in trace_name:
-                        ln = trace.setdefault("line", {})
-                        ln["color"] = "#f97316"
-                        ln["width"] = max(int(ln.get("width", 0) or 0), 3)
-                        ln["dash"] = "solid"
-                    if "markers" in mode or not mode:
-                        m = trace.setdefault("marker", {})
-                        if not m.get("color") or m.get("color") in ("#636efa", "#1f77b4"):
-                            m["color"] = "#8b5cf6"
-                        m["opacity"] = m.get("opacity", 0.8)
-                elif trace.get("type") == "pie":
-                    trace.setdefault("hole", 0.4)
-
-    if isinstance(layout, dict):
-        layout["colorway"] = ["#8b5cf6", "#f97316", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#6366f1", "#14b8a6"]
-        layout["paper_bgcolor"] = "rgba(0,0,0,0)"
-        layout["plot_bgcolor"] = "rgba(0,0,0,0)"
-        if "scene" in layout:
-            del layout["scene"]
-        if "shapes" in layout and isinstance(layout["shapes"], list):
-            for shape in layout["shapes"]:
-                if isinstance(shape, dict) and "line" in shape and isinstance(shape["line"], dict):
-                    shape["line"]["dash"] = "solid"
 
 
 
@@ -693,8 +661,7 @@ class MLAgent:
                         code_title = truncate_words(result.code_title.strip(), max_words=5)
                     break
                 except Exception as ex:
-                    err_str = str(ex)
-                    if attempt < 2 and any(token in err_str for token in ("503", "429", "UNAVAILABLE", "ResourceExhausted", "high demand")):
+                    if attempt < 2 and is_transient_provider_error(ex):
                         await asyncio.sleep(2.0 * (attempt + 1))
                         continue
                     logger.warning(f"Structured ML code generation failed ({ex}), falling back to direct invoke")
@@ -708,8 +675,7 @@ class MLAgent:
                         code = self._extract_python_code(content)
                         break
                     except Exception as fb_err:
-                        err_str = str(fb_err)
-                        if attempt < 2 and any(token in err_str for token in ("503", "429", "UNAVAILABLE", "ResourceExhausted", "high demand")):
+                        if attempt < 2 and is_transient_provider_error(fb_err):
                             await asyncio.sleep(2.0 * (attempt + 1))
                             continue
                         logger.error(f"Fallback invoke failed: {fb_err}")
@@ -1264,6 +1230,7 @@ def create_ml_agent(settings: Optional[MLAgentSettings] = None, engine: Optional
         provider=cfg.llm_provider,
         api_key=cfg.llm_api_key or None,
         model_name=cfg.llm_model,
+        fallback_model_name=cfg.llm_fallback_model,
         temperature=cfg.llm_temperature,
     )
 

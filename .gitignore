@@ -218,7 +218,6 @@ __marimo__/
 
 # Environment and outputs
 .env
-output/*.csv
-!output/.gitkeep
+output/
 test_data/
 
