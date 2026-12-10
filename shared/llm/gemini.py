@@ -12,6 +12,7 @@ from shared.llm.base import BaseLLM
 from shared.llm.chat_model import ChatModel
 from shared.llm.constants import (
     FALLBACK_MAX_ATTEMPTS,
+    LLM_REQUEST_TIMEOUT_SECONDS,
     PRIMARY_MAX_ATTEMPTS,
     TRANSIENT_HTTP_STATUS_CODES,
 )
@@ -62,6 +63,7 @@ class GeminiLLM(BaseLLM):
             model=self.model_name,
             google_api_key=resolved_key,
             temperature=self.temperature,
+            timeout=LLM_REQUEST_TIMEOUT_SECONDS,
             max_retries=PRIMARY_MAX_ATTEMPTS,
         )
 
@@ -71,6 +73,7 @@ class GeminiLLM(BaseLLM):
                 model=self.fallback_model_name,
                 google_api_key=resolved_key,
                 temperature=self.temperature,
+                timeout=LLM_REQUEST_TIMEOUT_SECONDS,
                 max_retries=FALLBACK_MAX_ATTEMPTS,
             )
 

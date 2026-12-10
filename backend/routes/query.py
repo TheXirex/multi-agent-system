@@ -163,7 +163,7 @@ async def query_endpoint(request: QueryRequest) -> QueryResponse:
     ai_service_url = get_ai_service_url()
 
     try:
-        async with httpx.AsyncClient(timeout=180.0) as client:
+        async with httpx.AsyncClient(timeout=300.0) as client:
             ai_resp = await client.post(
                 f"{ai_service_url}/process",
                 json={
@@ -220,7 +220,7 @@ async def query_stream_endpoint(request: QueryRequest):
 
     async def sse_stream():
         try:
-            async with httpx.AsyncClient(timeout=180.0) as client:
+            async with httpx.AsyncClient(timeout=300.0) as client:
                 async with client.stream(
                     "POST",
                     f"{ai_service_url}/process/stream",
@@ -291,7 +291,8 @@ async def query_stream_endpoint(request: QueryRequest):
                                         logger.warning(f"Error parsing SSE event in backend: {parse_ex}")
 
         except Exception as exc:
-            logger.error(f"Streaming query error in backend: {exc}", exc_info=True)
-            yield f"data: {json.dumps({'type': 'error', 'error': str(exc)})}\n\n"
+            err_msg = str(exc).strip() or type(exc).__name__
+            logger.error(f"Streaming query error in backend: {err_msg}", exc_info=True)
+            yield f"data: {json.dumps({'type': 'error', 'error': err_msg})}\n\n"
 
     return StreamingResponse(sse_stream(), media_type="text/event-stream")
